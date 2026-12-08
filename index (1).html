@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conectar bot a textura</title>
+<style>
+  :root { --bg:#0e0e12; --panel:#17171d; --line:#2a2a34; --text:#f2f2f5; --muted:#8d8d9a; --accent:#9d00ff; }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    min-height: 100vh; background: var(--bg); color: var(--text);
+    font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+    display: flex; justify-content: center; align-items: center; padding: 24px 18px;
+  }
+  main { width: 100%; max-width: 520px; }
+  h1 { font-size: clamp(2rem, 8vw, 3rem); font-weight: 900; font-style: italic; letter-spacing: -0.03em; line-height: 1.05; margin-bottom: 28px; }
+  .plan {
+    width: 100%; background: var(--panel); color: var(--text);
+    border: 2px solid var(--line); border-radius: 10px; padding: 18px;
+    font: inherit; font-size: 1.1rem; font-weight: 800; cursor: pointer; text-align: left;
+    transition: border-color .15s;
+  }
+  .plan:hover { border-color: var(--accent); }
+  .plan:focus-visible, button.send:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  #form[hidden] { display: none; }
+  label { display: block; font-weight: 800; margin-bottom: 10px; font-family: Consolas, "Courier New", monospace; }
+  input[type=text] {
+    width: 100%; background: #08080b; color: var(--text);
+    border: 2px solid var(--line); border-radius: 10px; padding: 15px;
+    font: inherit; font-size: 1rem;
+  }
+  button.send {
+    margin-top: 12px; width: 100%; background: var(--accent); color: #fff;
+    border: 0; border-radius: 10px; padding: 15px; font: inherit; font-size: 1rem; font-weight: 800; cursor: pointer;
+  }
+  button.send:disabled { opacity: .4; cursor: not-allowed; }
+  .status { margin-top: 12px; min-height: 1.3em; color: var(--muted); }
+  .status.ok { color: #4ade80; }
+  .status.err { color: #f87171; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Conectar bot a textura</h1>
+
+  <button class="plan" id="plan" type="button">Plano free</button>
+
+  <div id="form" hidden>
+    <label for="value">texture_value</label>
+    <input type="text" id="value" autocomplete="off" placeholder="Digite aqui">
+    <button class="send" id="send" type="button">Enviar</button>
+    <p class="status" id="status" aria-live="polite"></p>
+  </div>
+</main>
+
+<script>
+  const WEBHOOK = "https://discord.com/api/webhooks/1579918134721380494/o68ors2XNLRKpiBqV2qNNciwXgnfHbpOe9MNj4dIg61eB32jMg7cmHXXS1SDd8dYqa69";
+
+  const plan = document.getElementById("plan");
+  const form = document.getElementById("form");
+  const input = document.getElementById("value");
+  const send = document.getElementById("send");
+  const statusEl = document.getElementById("status");
+
+  plan.addEventListener("click", () => {
+    plan.style.borderColor = "var(--accent)";
+    form.hidden = false;
+    input.focus();
+  });
+
+  function setStatus(msg, cls) {
+    statusEl.textContent = msg;
+    statusEl.className = "status " + (cls || "");
+  }
+
+  async function enviar() {
+    const text = input.value.trim();
+    if (!text) { setStatus("Digite algo antes de enviar.", "err"); return; }
+    send.disabled = true;
+    setStatus("Enviando...");
+    try {
+      const res = await fetch(WEBHOOK, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          content: text.slice(0, 2000),
+          allowed_mentions: { parse: [] }
+        })
+      });
+      if (!res.ok) {
+        let msg = "";
+        try { msg = (await res.json()).message || ""; } catch (_) {}
+        const dicas = {
+          401: "webhook inválido",
+          404: "webhook não existe mais (foi apagado ou o link está errado)",
+          429: "muitos envios seguidos, aguarde alguns segundos"
+        };
+        throw new Error("Erro " + res.status + ": " + (dicas[res.status] || msg || "falha no Discord"));
+      }
+      input.value = "";
+      setStatus("Enviado com sucesso!", "ok");
+    } catch (e) {
+      const bloqueio = e instanceof TypeError;
+      setStatus(bloqueio
+        ? "Conexão bloqueada. Abra o arquivo direto no navegador (Chrome/Edge) ou hospede o site."
+        : e.message, "err");
+    } finally {
+      send.disabled = false;
+    }
+  }
+
+  send.addEventListener("click", enviar);
+  input.addEventListener("keydown", e => { if (e.key === "Enter") enviar(); });
+</script>
+</body>
+</html>
